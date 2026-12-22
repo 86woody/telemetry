@@ -1,0 +1,14 @@
+{
+  "dependencies": {
+    "@arizeai/phoenix-client": "7.18.2"
+  },
+  "name": "copilot-evals",
+  "private": true,
+  "scripts": {
+    "test": "node test.mjs && node skill-report.test.mjs",
+    "skills": "node skill-report.mjs",
+    "preview": "node evaluate.mjs preview",
+    "evaluate": "node evaluate.mjs run",
+    "watch": "node evaluate.mjs watch"
+  }
+}

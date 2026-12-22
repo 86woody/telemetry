@@ -1,0 +1,71 @@
+# Collector Contrib 0.140.0. Use the accompanying compose.yaml on Docker Desktop.
+# Keep the project on the resource for Phoenix routing. Copy selected attributes
+# onto each span so they survive span retrieval and dataset extraction.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+        tls:
+          cert_file: /certs/localhost.pem
+          key_file: /certs/localhost-key.pem
+
+processors:
+  transform/copilot:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - 'set(attributes["openinference.span.kind"], "CHAIN") where name == "plan" and attributes["openinference.span.kind"] == nil and (attributes["gen_ai.operation.name"] == nil or attributes["gen_ai.operation.name"] == "plan")'
+          # Preserve span-specific values, including false and zero.
+          - 'set(attributes["openinference.project.name"], resource.attributes["openinference.project.name"]) where attributes["openinference.project.name"] == nil and resource.attributes["openinference.project.name"] != nil'
+          - 'set(attributes["service.name"], resource.attributes["service.name"]) where attributes["service.name"] == nil and resource.attributes["service.name"] != nil'
+          - 'set(attributes["service.namespace"], resource.attributes["service.namespace"]) where attributes["service.namespace"] == nil and resource.attributes["service.namespace"] != nil'
+          - 'set(attributes["deployment.environment.name"], resource.attributes["deployment.environment.name"]) where attributes["deployment.environment.name"] == nil and resource.attributes["deployment.environment.name"] != nil'
+          - 'set(attributes["eval.enabled"], resource.attributes["eval.enabled"]) where attributes["eval.enabled"] == nil and resource.attributes["eval.enabled"] != nil'
+          - 'set(attributes["eval.cohort"], resource.attributes["eval.cohort"]) where attributes["eval.cohort"] == nil and resource.attributes["eval.cohort"] != nil'
+          - 'set(attributes["eval.suite"], resource.attributes["eval.suite"]) where attributes["eval.suite"] == nil and resource.attributes["eval.suite"] != nil'
+          - 'set(attributes["eval.task.type"], resource.attributes["eval.task.type"]) where attributes["eval.task.type"] == nil and resource.attributes["eval.task.type"] != nil'
+          - 'set(attributes["eval.instructions.version"], resource.attributes["eval.instructions.version"]) where attributes["eval.instructions.version"] == nil and resource.attributes["eval.instructions.version"] != nil'
+          - 'set(attributes["eval.agent.version"], resource.attributes["eval.agent.version"]) where attributes["eval.agent.version"] == nil and resource.attributes["eval.agent.version"] != nil'
+          - 'set(attributes["eval.mcp.config"], resource.attributes["eval.mcp.config"]) where attributes["eval.mcp.config"] == nil and resource.attributes["eval.mcp.config"] != nil'
+          - 'set(attributes["eval.dataset.version"], resource.attributes["eval.dataset.version"]) where attributes["eval.dataset.version"] == nil and resource.attributes["eval.dataset.version"] != nil'
+          - 'set(attributes["eval.repository"], resource.attributes["eval.repository"]) where attributes["eval.repository"] == nil and resource.attributes["eval.repository"] != nil'
+          - 'set(attributes["eval.git.branch"], resource.attributes["eval.git.branch"]) where attributes["eval.git.branch"] == nil and resource.attributes["eval.git.branch"] != nil'
+          - 'set(attributes["eval.git.commit"], resource.attributes["eval.git.commit"]) where attributes["eval.git.commit"] == nil and resource.attributes["eval.git.commit"] != nil'
+          - 'set(attributes["eval.run.id"], resource.attributes["eval.run.id"]) where attributes["eval.run.id"] == nil and resource.attributes["eval.run.id"] != nil'
+          # The instrumentation scope is separate from resource attributes.
+          - 'set(attributes["otel.scope.name"], scope.name) where attributes["otel.scope.name"] == nil and scope.name != ""'
+      - context: span
+        conditions:
+          - 'attributes["gen_ai.operation.name"] == "invoke_agent"'
+        statements:
+          # Copilot sends JSON strings. Preserve the full arrays for downstream parsing.
+          - 'set(attributes["input.mime_type"], "application/json") where attributes["input.value"] == nil and attributes["input.mime_type"] == nil and IsString(attributes["gen_ai.input.messages"])'
+          - 'set(attributes["input.value"], attributes["gen_ai.input.messages"]) where attributes["input.value"] == nil and IsString(attributes["gen_ai.input.messages"])'
+          - 'set(attributes["output.mime_type"], "application/json") where attributes["output.value"] == nil and attributes["output.mime_type"] == nil and IsString(attributes["gen_ai.output.messages"])'
+          - 'set(attributes["output.value"], attributes["gen_ai.output.messages"]) where attributes["output.value"] == nil and IsString(attributes["gen_ai.output.messages"])'
+  batch: {}
+
+exporters:
+  otlphttp/phoenix:
+    traces_endpoint: ${env:PHOENIX_TRACES_URL}
+    # For authenticated Phoenix, uncomment both lines and set PHOENIX_API_KEY.
+    # headers:
+    #   authorization: "Bearer ${env:PHOENIX_API_KEY}"
+  prometheus:
+    endpoint: 0.0.0.0:9464
+    # Do not add run IDs or commit hashes to every metric series.
+    resource_to_telemetry_conversion:
+      enabled: false
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [transform/copilot, batch]
+      exporters: [otlphttp/phoenix]
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [prometheus]

@@ -1,0 +1,11 @@
+node_modules/
+.env*
+.DS_Store
+*.pem
+*.key
+*.jsonl
+*.log
+collector/certs/
+evals/processed.txt
+evals/rules.txt
+*.local.*
