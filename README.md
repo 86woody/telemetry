@@ -11,7 +11,7 @@ Capture GitHub Copilot CLI traces in Phoenix, expose metrics to Prometheus, and 
 | Score recorded turns and interpret results | [Evaluation guide](evals/README.md) |
 | Verify a deployment, resolve errors or roll back | [Operations](docs/operations.md) |
 | Find a source file, run checks or add an evaluator | [Development](docs/development.md) |
-| Plan a controlled comparison of skills | [Skill evaluation roadmap](docs/skills.md) |
+| Track versions, write specifications and score tool trajectories | [Skill evaluations](docs/skills.md) |
 
 ## Get the code
 
@@ -47,6 +47,19 @@ source "$HOME/Workspace/harness-tools/telemetry/otel.zsh"
 
 Defaults assume Phoenix at http://localhost:6006 on the Mac. The container connects via host.docker.internal. For a hosted server set COPILOT_PHOENIX_URL to the HTTPS base URL, including any workspace path, without /v1/traces. For authentication uncomment the two header lines under otlphttp/phoenix in collector/collector.yaml. Set COPILOT_KEYCHAIN_SERVICE to the name of a Keychain generic password with account $USER, or supply PHOENIX_API_KEY in your environment. The Collector receives the key via Compose. Keep secrets out of tracked files. Recreate the Collector with copilot-otel up after changes.
 
+## Track a skill
+
+See the [skill evaluation guide](docs/skills.md) and [code review example](examples/code-review/skill-spec.yaml). Point the launcher at a trusted specification and its installed SKILL.md. Use a single-skill session. To evaluate without Ollama, run the following after installing dependencies and starting the Collector.
+
+```zsh
+COPILOT_SKILL_SPEC=/path/to/skill-spec.yaml COPILOT_SKILL_FILE=/path/to/SKILL.md copilot-eval
+# After the session ends and the spans are at least one minute old
+TRAJECTORY_ONLY=1 copilot-evals preview
+TRAJECTORY_ONLY=1 copilot-evals run
+```
+
+Tool-name checks work with metadata. Matching on command arguments may require full capture. The new launcher records an expected version. The evaluator checks actual invocation events before attributing actions.
+
 ## Record and evaluate
 
 Run Copilot from your target repository. Metadata mode is the default. Full capture can store prompts, source, file contents and credentials in Phoenix. The pipeline does not redact secrets. Use a trusted test project and restrict access to datasets and experiments.
@@ -77,7 +90,7 @@ Use copilot-otel logs for troubleshooting and copilot-otel down to stop the loca
 
 The evaluator creates a dataset per batch and scores task completion, tool efficiency and instruction adherence on historical requests. It does not rerun the agent. Existing checkpoint hashes can be copied from a previous install into evals/processed.txt to avoid duplicate evaluations.
 
-[Skill evaluation roadmap](docs/skills.md) describes the proposed controlled experiments.
+[Skill evaluations](docs/skills.md) covers the implemented trajectory scores and proposed controlled experiments.
 
 ## References
 

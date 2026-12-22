@@ -1,6 +1,6 @@
 # Operations and troubleshooting
 
-[Home](../README.md) · [Configuration](configuration.md) · [Data flow](data-flow.md)
+[Home](../README.md) Â· [Configuration](configuration.md) Â· [Data flow](data-flow.md)
 
 ## First-use checklist
 
@@ -18,7 +18,7 @@ copilot-otel up
 copilot-otel status
 ```
 
-The setup script reinstalls locked dependencies using npm ci. It runs both tests, then creates a leaf certificate and key with mkcert. The root public certificate is copied to collector/ca.pem. Existing complete TLS files are reused without verifying their expiration. Partial files stop setup. The script does not edit your shell profile, start services or install a system-wide certificate.
+The setup script reinstalls locked dependencies using npm ci. It runs the test suites, then creates a leaf certificate and key with mkcert. The root public certificate is copied to collector/ca.pem. Existing complete TLS files are reused without verifying their expiration. Partial files stop setup. The script does not edit your shell profile, start services or install a system-wide certificate.
 
 ### Verify the whole path
 
@@ -41,7 +41,7 @@ The setup script reinstalls locked dependencies using npm ci. It runs both tests
 | copilot-evals preview | Count eligible roots, included examples, tools and missing answers without writing Phoenix data |
 | copilot-evals skills | Read-only project-wide skill report |
 | copilot-evals run / watch | Write a batch once or poll periodically |
-| copilot-evals test | Run the mocked turn evaluation test. Use npm test inside evals/ for both tests. |
+| copilot-evals test | Run the mocked SDK, skill report and trajectory suites. |
 
 ## Diagnose by symptom
 
@@ -69,4 +69,4 @@ Agree on retention for Phoenix traces, datasets, experiments, Prometheus and JSO
 
 ## Upgrade or roll back
 
-Stop watch and finish active sessions first. Save the current commit with git rev-parse HEAD. Back up certificate files, local settings and evals/processed.txt securely. After switching versions, run setup, source otel.zsh in a fresh shell, recreate the Collector and repeat the smoke test. For rollback use a clean checkout of the saved commit with matching local configuration. Switching Git revisions does not reverse Phoenix writes. To disable the launcher, stop the worker, run copilot-otel down and remove the source line from ~/.zshrc before opening a new terminal.
+Stop watch and finish active sessions first. Save the current commit with git rev-parse HEAD. Back up certificate files, local settings, evals/.skill-snapshots/ and evals/processed.txt securely. After switching versions, run setup, source otel.zsh in a fresh shell, recreate the Collector and repeat the smoke test. For rollback use a clean checkout of the saved commit with matching local configuration. Switching Git revisions does not reverse Phoenix writes. To disable the launcher, stop the worker, run copilot-otel down and remove the source line from ~/.zshrc before opening a new terminal.

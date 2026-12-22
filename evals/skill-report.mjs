@@ -1,4 +1,5 @@
-// Place next to evaluate.mjs. Read-only, no LLM, no prompt or path output.
+// Read-only, no LLM, no prompt or path output.
+import {invocations,loadSnapshot} from './skills.mjs';
 import { createClient } from '@arizeai/phoenix-client';
 import { getSpans } from '@arizeai/phoenix-client/spans';
 import { pathToFileURL } from 'node:url';
@@ -17,17 +18,16 @@ export async function report(client, projectName, hours) {
       seen.add(key);
       traces.add(trace);
       if (!span.parent_id && span.span_kind === 'AGENT') turns++;
-      for (const event of span.events ?? []) {
-        if (event.name !== 'github.copilot.skill.invoked') continue;
+      if (!span.events?.length) continue;
+      const record=loadSnapshot(span);
+      for (const {skill,plugin,pluginVersion,match} of invocations(span,record)) {
         events++;
         withSkills.add(trace);
-        const field = k => event.attributes?.['github.copilot.skill.'+k]
-          ?? event.attributes?.github?.copilot?.skill?.[k];
-        if (!field('name')) missingName++;
-        const skill = field('name') || '(unknown)', plugin = field('plugin_name') || '(unknown)';
-        const pluginVersion = field('plugin_version') || '(unknown)';
-        const group = JSON.stringify([skill,plugin,pluginVersion]);
-        if (!groups.has(group)) groups.set(group,{skill,plugin,pluginVersion,events:0,traces:new Set()});
+        if (skill==='(unknown)') missingName++;
+        const version=match==='launch_path'?record.spec.skill.version:'(unknown)';
+        const hash=match==='launch_path'?record.skillHash:'';
+        const group = JSON.stringify([skill,plugin,pluginVersion,match,version,hash]);
+        if (!groups.has(group)) groups.set(group,{skill,plugin,pluginVersion,match,version,sha256:hash.slice(0,12),events:0,traces:new Set()});
         const row = groups.get(group);
         row.events++;
         row.traces.add(trace);

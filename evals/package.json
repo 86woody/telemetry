@@ -1,11 +1,14 @@
 {
   "dependencies": {
-    "@arizeai/phoenix-client": "7.18.2"
+    "@arizeai/phoenix-client": "7.18.2",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
   },
   "name": "copilot-evals",
   "private": true,
   "scripts": {
-    "test": "node test.mjs && node skill-report.test.mjs",
+    "test": "node test.mjs && node skill-report.test.mjs && node --test trajectory.test.mjs",
+    "snapshot": "node skills.mjs",
     "skills": "node skill-report.mjs",
     "preview": "node evaluate.mjs preview",
     "evaluate": "node evaluate.mjs run",

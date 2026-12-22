@@ -1,6 +1,6 @@
 # Configuration reference
 
-[Home](../README.md) · [Operations](operations.md) · [Data flow](data-flow.md)
+[Home](../README.md) Â· [Operations](operations.md) Â· [Data flow](data-flow.md)
 
 ## Where to edit
 
@@ -30,6 +30,16 @@ Each public function runs in a subshell. The launcher passes arguments through t
 | LOCAL_UID, LOCAL_GID | Set by copilot-otel from id -u and id -g so the container can read the restricted private key. Compose defaults both to 1000 when invoked directly. |
 
 For Phoenix Cloud use the HTTPS workspace base URL, for example `https://app.phoenix.arize.com/s/YOUR_SPACE`. When changing destinations, clear any earlier PHOENIX_TRACES_URL override and verify the credential belongs to the new server. The wrapper accepts HTTP only for localhost or 127.0.0.1 on port 6006 as the base URL.
+
+## Skill settings
+
+| Variable | Purpose |
+|---|---|
+| COPILOT_SKILL_SPEC | Opt into tracking with a trusted skill-spec.yaml for this launch. |
+| COPILOT_SKILL_FILE | Installed SKILL.md. Defaults to the file beside the specification. |
+| TRAJECTORY_ONLY | Set to 1 on preview, run or watch for tracked turns only, without Ollama. |
+
+See [skill evaluation](skills.md) for snapshot retention, schema and scoring.
 
 ## Capture controls
 
@@ -67,6 +77,10 @@ Each row below is copied to the same key in dataset metadata when present. Value
 | COPILOT_GIT_TAGS=1 | eval.repository | Directory name of Git root |
 | COPILOT_GIT_TAGS=1 | eval.git.branch | Current branch, omitted in detached HEAD |
 | COPILOT_GIT_TAGS=1 | eval.git.commit | Starting HEAD if available. Uncommitted changes are excluded. |
+| Spec name | eval.expected.skill | Intended skill for this launch |
+| Spec version | eval.skill.version | Declared revision |
+| SKILL.md | eval.skill.hash | SHA-256 of file bytes |
+| Snapshot | eval.skill.snapshot | Local specification snapshot ID |
 | COPILOT_RUN_TAG=1 | eval.run.id | Random UUID for one CLI process, independent of conversation ID |
 
 For example, run `COPILOT_COHORT=v2 COPILOT_GIT_TAGS=1 COPILOT_RUN_TAG=1 copilot-full` from a trusted project. These labels describe the run. Change the actual skill or instructions separately. Git metadata and unique identifiers are opt-in. The evaluator does not filter by cohort or eval.enabled.

@@ -34,6 +34,11 @@ processors:
           - 'set(attributes["eval.git.branch"], resource.attributes["eval.git.branch"]) where attributes["eval.git.branch"] == nil and resource.attributes["eval.git.branch"] != nil'
           - 'set(attributes["eval.git.commit"], resource.attributes["eval.git.commit"]) where attributes["eval.git.commit"] == nil and resource.attributes["eval.git.commit"] != nil'
           - 'set(attributes["eval.run.id"], resource.attributes["eval.run.id"]) where attributes["eval.run.id"] == nil and resource.attributes["eval.run.id"] != nil'
+          # Expected launch configuration. Actual skill invocations remain span events.
+          - 'set(attributes["eval.expected.skill"], resource.attributes["eval.expected.skill"]) where attributes["eval.expected.skill"] == nil and resource.attributes["eval.expected.skill"] != nil'
+          - 'set(attributes["eval.skill.version"], resource.attributes["eval.skill.version"]) where attributes["eval.skill.version"] == nil and resource.attributes["eval.skill.version"] != nil'
+          - 'set(attributes["eval.skill.hash"], resource.attributes["eval.skill.hash"]) where attributes["eval.skill.hash"] == nil and resource.attributes["eval.skill.hash"] != nil'
+          - 'set(attributes["eval.skill.snapshot"], resource.attributes["eval.skill.snapshot"]) where attributes["eval.skill.snapshot"] == nil and resource.attributes["eval.skill.snapshot"] != nil'
           # The instrumentation scope is separate from resource attributes.
           - 'set(attributes["otel.scope.name"], scope.name) where attributes["otel.scope.name"] == nil and scope.name != ""'
       - context: span

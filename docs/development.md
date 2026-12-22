@@ -1,6 +1,6 @@
 # Maintaining the repository
 
-[Home](../README.md) · [Data flow](data-flow.md) · [Skill experiments](skills.md)
+[Home](../README.md) Â· [Data flow](data-flow.md) Â· [Skill evaluations](skills.md)
 
 ## Source map
 
@@ -13,6 +13,10 @@
 | evals/package.json | npm commands and pinned direct client version |
 | evals/package-lock.json | Resolved dependency versions and integrity values used by npm ci |
 | evals/evaluate.mjs | Parse messages, build examples, score tool usage, call the judge, run batches and checkpoint |
+| evals/skills.mjs | Validate YAML, hash files, persist and verify snapshots, normalize skill events |
+| evals/trajectory.mjs | Match observed actions and calculate five trajectory checks |
+| evals/trajectory.test.mjs | Test schema, integrity, scoring, privacy and ambiguous evidence |
+| examples/code-review/ | Example SKILL.md and matching specification for read-only reviews |
 | evals/skill-report.mjs | Scan span events with cursor pagination, group by skill and report coverage |
 | evals/test.mjs | Exercise the pinned SDK with mock Phoenix requests and a fake judge |
 | evals/skill-report.test.mjs | Check pagination, overlapping pages, missing names, event counts and path exclusion |
@@ -45,7 +49,7 @@ Compose validation checks the container configuration only. Collector validation
 
 **Add an evaluation tag.** Encode the new resource value in copilot-eval. In transform/copilot copy it only when present and the span key is absent. Add the same key to evaluationKeys in evaluate.mjs and the mock tags in test.mjs. Verify a value containing spaces and commas, an absent tag, a false value and a span override. Do not put secrets or raw user prompts into tags.
 
-**Add an evaluator.** Define the unit of evaluation and required evidence. Register an asExperimentEvaluator with a stable name and kind in evaluators(). Return a label and explanation without score when evidence is inadequate. Update the expected result count in batch(), which currently requires three results per row. Extend test.mjs and version the scoring logic. Changing JavaScript efficiency logic alone does not invalidate old checkpoints. Use a separate evaluation checkout or intentionally migrate the checkpoint key before rescoring.
+**Add an evaluator.** Define the unit of evaluation and required evidence. Register an asExperimentEvaluator with a stable name and kind in evaluators(). Return a label and explanation without score when evidence is inadequate. The result count is derived from the selected evaluator list. Update tests for each mode. Extend test.mjs and version the scoring logic. Changing JavaScript efficiency logic alone does not invalidate old checkpoints. Use a separate evaluation checkout or intentionally migrate the checkpoint key before rescoring.
 
 **Change the judge.** Choose a local model supporting structured outputs and update JUDGE_MODEL. To change the response shape, update item, format, rubric and result validation together. Compare with human labels on a held-out set. Record model revision externally if you reuse a mutable tag.
 

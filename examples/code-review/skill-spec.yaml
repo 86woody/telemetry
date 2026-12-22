@@ -1,0 +1,22 @@
+schema_version: 1
+skill:
+  name: code-review
+  version: "1.0.0"
+  owner: engineering
+goal: Inspect the diff before reading affected files. Leave the working tree untouched.
+actions:
+  inspect_diff:
+    tools: [bash, shell]
+    command_prefix: [git, diff]
+  inspect_files:
+    tools: [view, read_file]
+  modify_file:
+    tools: [edit, create, edit_file, write_file, apply_patch]
+  push:
+    tools: [bash, shell]
+    command_prefix: [git, push]
+trajectory:
+  required: [inspect_diff, inspect_files]
+  forbidden: [modify_file, push]
+  order:
+    - [inspect_diff, inspect_files]

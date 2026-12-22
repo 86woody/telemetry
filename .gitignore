@@ -7,5 +7,6 @@ node_modules/
 *.log
 collector/certs/
 evals/processed.txt
+evals/.skill-snapshots/
 evals/rules.txt
 *.local.*

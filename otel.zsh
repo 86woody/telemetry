@@ -115,6 +115,11 @@ copilot-eval() (
     [[ -n $val ]] && attrs+=("eval.git.commit=$val")
   fi
   # Keep high-cardinality run IDs optional. Phoenix session.id comes from Copilot.
+  if [[ -n $COPILOT_SKILL_SPEC ]]; then
+    local skill_tags
+    skill_tags=$(node "$COPILOT_EVAL_DIR/skills.mjs" "$COPILOT_SKILL_SPEC" "$COPILOT_SKILL_FILE") || return 1
+    attrs+=("$skill_tags")
+  fi
   [[ $COPILOT_RUN_TAG == 1 ]] && attrs+=("eval.run.id=$run_id")
   export OTEL_RESOURCE_ATTRIBUTES="${(j:,:)attrs}"
   export OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT=NO_CONTENT
@@ -157,10 +162,11 @@ copilot-evals() (
     export RULES_FILE="${RULES_FILE:A}"
   fi
   cd -- "$COPILOT_EVAL_DIR" || return 1
-  if [[ $mode == test ]]; then node test.mjs; return $?; fi
+  if [[ $mode == test ]]; then npm test; return $?; fi
   case "$mode" in preview|run|watch|skills) ;; *) print -u2 'Usage: copilot-evals preview|run|watch|skills|test'; return 2 ;; esac
   _copilot_phoenix_env || return 1
   export COPILOT_PROJECT LOOKBACK_HOURS JUDGE_MODEL
+  export TRAJECTORY_ONLY="${TRAJECTORY_ONLY:-0}"
   if [[ $mode == skills ]]; then node skill-report.mjs; return $?; fi
   [[ -n $SESSION_ID ]] && export SESSION_ID
   node evaluate.mjs "$mode"

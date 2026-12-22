@@ -1,6 +1,6 @@
 # How a request becomes an evaluation
 
-[Home](../README.md) · [Configuration](configuration.md) · [Scoring](../evals/README.md)
+[Home](../README.md) Â· [Configuration](configuration.md) Â· [Scoring](../evals/README.md)
 
 ```mermaid
 flowchart TD
@@ -41,13 +41,13 @@ Phoenix 23.1.0 handles common GenAI field conversions at ingestion. It can infer
 
 Ask Copilot to read the README and summarize it without edits. Inspect the root in Phoenix, then its child tools. A plausible trace has a read tool and two model calls. Check the parent IDs, eval.cohort and the original GenAI messages. In metadata mode the text should be absent. With content enabled look for the last user request and assistant answer.
 
-The evaluator reads a page of up to 100 AGENT spans at a time, follows cursors, and fetches all spans for each selected trace. It accepts only parentless invoke_agent roots older than one minute. An upstream wrapper span can therefore exclude an entire turn. It uses the last matching role in GenAI messages, a generic value or indexed OpenInference message fields. Missing requests are skipped. Missing answers are counted. Tools across the whole trace, including subagents, are sorted by start time. Parallel actions can make consecutive-call heuristics misleading.
+The evaluator reads a page of up to 100 AGENT spans at a time, follows cursors, and fetches all spans for each selected trace. It accepts only parentless invoke_agent roots older than one minute. An upstream wrapper span can therefore exclude an entire turn. It uses the last matching role in GenAI messages, a generic value or indexed OpenInference message fields. Normal mode skips missing requests. TRAJECTORY_ONLY=1 skips the text requirement and the judge. Missing answers are counted. Tools across the whole trace, including subagents, are sorted by start time. Parallel actions can make consecutive-call heuristics misleading.
 
 Each upload includes input.request and input.rules. Metadata contains source IDs, start time, model, evaluation tags and recorded answer, status and tools. The expected answer stays empty. The experiment task returns metadata.recorded without rerunning commands. Only the input and recorded output are sent to the local judge. The experiment records the judge model and hashes of rules and rubric. The original spans do not receive annotations from this script.
 
 ## Skill report
 
-[skill-report.mjs](../evals/skill-report.mjs) uses getSpans across all kinds, fixes the query end time and follows cursors. It deduplicates spans by trace and span ID and counts every github.copilot.skill.invoked event. Rows group name, plugin and plugin_version. An unknown version stays unknown. Event count measures recorded invocations. Trace count measures distinct traces per group. Adding trace counts across groups can double-count shared traces. A plugin version cannot establish the exact SKILL.md revision. The script omits prompt and path fields from its output, though the Phoenix response may contain them.
+[skill-report.mjs](../evals/skill-report.mjs) uses getSpans across all kinds, fixes the query end time and follows cursors. It deduplicates spans by trace and span ID and counts every github.copilot.skill.invoked event. Rows group name, plugin, plugin_version and verified launch metadata when available. See [skill matching](skills.md). An unknown version stays unknown. Event count measures recorded invocations. Trace count measures distinct traces per group. Adding trace counts across groups can double-count shared traces. A plugin version cannot establish the exact SKILL.md revision. The script omits prompt and path fields from its output, though the Phoenix response may contain them.
 
 ## Interpreting metrics
 

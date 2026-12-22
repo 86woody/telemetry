@@ -6,10 +6,14 @@ import {createHash} from 'node:crypto';
 import {readFileSync, appendFileSync, existsSync} from 'node:fs';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {pathToFileURL} from 'node:url';
+import {analyze,metrics} from './trajectory.mjs';
+import {loadSnapshot} from './skills.mjs';
 
 const env=process.env, digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const model=env.JUDGE_MODEL || 'qwen2.5:7b';
 const project=env.COPILOT_PROJECT || 'copilot-cli';
+const only=env.TRAJECTORY_ONLY==='1';
+const trajectoryVersion='trajectory-v1';
 const rules=env.RULES_FILE ? readFileSync(env.RULES_FILE,'utf8').trim() : '';
 const state=new URL('./processed.txt',import.meta.url);
 const attr=(s,k)=>s.attributes?.[k] ?? k.split('.').reduce((a,p)=>a?.[p],s.attributes);
@@ -49,12 +53,19 @@ const evaluationKeys = [
   'eval.git.commit',
   'eval.run.id',
   'otel.scope.name',
+  'eval.expected.skill',
+  'eval.skill.version',
+  'eval.skill.hash',
+  'eval.skill.snapshot',
 ];
-export function example(root,spans){
-  const request=message(root,'input','user'), answer=message(root,'output','assistant');
-  if(!request) return null;
-  const tools=spans.filter(s=>s.span_kind==='TOOL'||attr(s,'gen_ai.operation.name')==='execute_tool')
+export function example(root,spans,trajectoryOnly=only,record=loadSnapshot(root)){
+  const request=trajectoryOnly?'':message(root,'input','user'), answer=trajectoryOnly?'':message(root,'output','assistant');
+  if(!trajectoryOnly&&!request) return null;
+  const trace=[...new Map(spans.map((s,i)=>[s.context?.span_id??i,s])).values()];
+  const analysis=analyze(root,trace,record);
+  const tools=trace.filter(s=>s.span_kind==='TOOL'||attr(s,'gen_ai.operation.name')==='execute_tool')
     .sort((a,b)=>Date.parse(a.start_time)-Date.parse(b.start_time)).map(s=>{
+      if(trajectoryOnly) return {name:attr(s,'gen_ai.tool.name')??attr(s,'tool.name')??'unknown',status:s.status_code};
       const args=attr(s,'gen_ai.tool.call.arguments')??attr(s,'tool.parameters');
       const result=attr(s,'gen_ai.tool.call.result')??attr(s,'output.value');
       return {name:attr(s,'gen_ai.tool.name')??attr(s,'tool.name')??s.name,
@@ -62,8 +73,10 @@ export function example(root,spans){
         args:str(args).slice(0,300),result:str(result).slice(-450)};
     });
   const tags=Object.fromEntries(evaluationKeys.map(k=>[k,attr(root,k)]).filter(([,v])=>v!=null));
-  return {spanId:root.context.span_id,input:{request,rules},
-    metadata:{...tags,session_id:attr(root,'session.id')??attr(root,'gen_ai.conversation.id')??null,
+  const input=trajectoryOnly?{expected_skill:tags['eval.expected.skill']}:{request,rules};
+  return {spanId:root.context.span_id,input,
+    metadata:{...tags,skill_events:analysis.events,trajectory_scores:analysis.scores,
+      session_id:attr(root,'session.id')??attr(root,'gen_ai.conversation.id')??null,
       trace_id:root.context.trace_id,span_id:root.context.span_id,start:root.start_time,
       model:attr(root,'gen_ai.request.model')??null,recorded:{answer,tools,status:root.status_code}}};
 }
@@ -95,7 +108,7 @@ async function judge(input,output){
   if(response.prompt_eval_count>=16000) return null;
   return JSON.parse(response.message.content);
 }
-export function evaluators(call=judge){
+export function evaluators(call=judge,trajectoryOnly=only,includeTrajectory=true){
   const cache=new Map();
   function llm(name,key){
     return asExperimentEvaluator({name,kind:'LLM',evaluate:async({input,output,metadata})=>{
@@ -109,7 +122,10 @@ export function evaluators(call=judge){
       return {score:{pass:1,partial:0.5,fail:0}[r.label],label:r.label,explanation:r.reason};
     }});
   }
-  return [llm('task_completion','completion'),asExperimentEvaluator({name:'tool_efficiency',kind:'CODE',evaluate:efficiency}),
+  const trajectory=includeTrajectory?metrics.map(name=>asExperimentEvaluator({name,kind:'CODE',
+    evaluate:({metadata})=>metadata.trajectory_scores[name]})):[];
+  if(trajectoryOnly)return trajectory;
+  return [...trajectory,llm('task_completion','completion'),asExperimentEvaluator({name:'tool_efficiency',kind:'CODE',evaluate:efficiency}),
     llm('instruction_adherence','adherence')];
 }
 async function spans(client,filter){
@@ -120,33 +136,43 @@ async function spans(client,filter){
   }while(cursor);
   return rows;
 }
-export async function batch(client,mode,call=judge){
+export async function batch(client,mode,call=judge,trajectoryOnly=only){
   const hours=Number(env.LOOKBACK_HOURS||24);
   if(!(hours>0&&Number.isFinite(hours))) throw Error('Invalid LOOKBACK_HOURS');
   const done=new Set(mode!=='mock' && existsSync(state)?readFileSync(state,'utf8').split('\n'):[]);
-  const key=s=>digest([client.config.baseUrl,project,s.context.trace_id,s.context.span_id,model,rules,rubric]);
+  const key=s=>{
+    const base=[client.config.baseUrl,project,s.context.trace_id,s.context.span_id];
+    if(!trajectoryOnly)base.push(model,rules,rubric);
+    const id=attr(s,'eval.skill.snapshot');
+    if(id)base.push(trajectoryVersion,id,trajectoryOnly,!!loadSnapshot(s));
+    return digest(base);
+  };
   const roots=(await spans(client,{startTime:new Date(Date.now()-hours*3600000),spanKind:'AGENT'}))
     .filter(s=>!s.parent_id && (attr(s,'gen_ai.operation.name')==='invoke_agent'||s.name.startsWith('invoke_agent'))
+      && (!trajectoryOnly||attr(s,'eval.skill.snapshot'))
       && Date.parse(s.end_time)<Date.now()-60000 && !done.has(key(s))
       && (!env.SESSION_ID||env.SESSION_ID===(attr(s,'session.id')??attr(s,'gen_ai.conversation.id'))))
     .sort((a,b)=>Date.parse(a.start_time)-Date.parse(b.start_time));
   const examples=[],keys=[];
   for(const s of roots){
     if(examples.length>=20) break;
-    if(!message(s,'input','user')) continue;
-    const row=example(s,await spans(client,{traceIds:[s.context.trace_id]}));
+    if(!trajectoryOnly&&!message(s,'input','user')) continue;
+    const row=example(s,await spans(client,{traceIds:[s.context.trace_id]}),trajectoryOnly);
     if(row){examples.push(row);keys.push(key(s))}
   }
   console.log({eligibleRoots:roots.length,batch:examples.length,tools:examples.reduce((n,r)=>n+r.metadata.recorded.tools.length,0),
-    missingAnswers:examples.filter(r=>!r.metadata.recorded.answer).length});
+    tracked:examples.filter(r=>r.metadata['eval.skill.snapshot']).length,
+    trajectoryScorable:examples.filter(r=>r.metadata.trajectory_scores.trajectory.score!=null).length,
+    missingAnswers:trajectoryOnly?undefined:examples.filter(r=>!r.metadata.recorded.answer).length});
   if(mode==='preview'||!examples.length)return;
   const name='copilot-turns-'+digest(examples).slice(0,20);
   const {datasetId}=await createDataset({client,name,description:'Recorded Copilot turns with bounded tool excerpts',examples});
   console.log({name,datasetId});
+  const checks=evaluators(call,trajectoryOnly,examples.some(r=>r.metadata['eval.skill.snapshot']));
   const run=await runExperiment({client,dataset:{datasetId},experimentName:'copilot-review-'+Date.now(),
-    experimentMetadata:{judge:model,rubric_hash:digest(rubric),rules_hash:digest(rules)},
-    task:({metadata})=>metadata.recorded,evaluators:evaluators(call),concurrency:1,dryRun:mode==='mock'});
-  if(run.evaluationRuns?.length!==3*examples.length||run.evaluationRuns.some(e=>e.error||!e.result))
+    experimentMetadata:{trajectoryVersion,trajectoryOnly,...(trajectoryOnly?{}:{judge:model,rubric_hash:digest(rubric),rules_hash:digest(rules)})},
+    task:({metadata})=>metadata.recorded,evaluators:checks,concurrency:1,dryRun:mode==='mock'});
+  if(run.evaluationRuns?.length!==checks.length*examples.length||run.evaluationRuns.some(e=>e.error||!e.result))
     throw Error('Incomplete evaluation. Inspect Phoenix before retrying.');
   if(mode!=='mock') appendFileSync(state,keys.join('\n')+'\n',{mode:0o600});
   console.log({experiment:run.id,scores:run.evaluationRuns.length});

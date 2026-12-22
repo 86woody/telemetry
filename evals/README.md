@@ -1,6 +1,10 @@
 # Copilot turn evaluations for Phoenix
 
-[Home](../README.md) · [Configuration](../docs/configuration.md) · [Troubleshooting](../docs/operations.md)
+[Home](../README.md) Â· [Configuration](../docs/configuration.md) Â· [Troubleshooting](../docs/operations.md)
+
+## Skill trajectories
+
+[Skill evaluation setup](../docs/skills.md) covers the five additional CODE checks, capture modes and the local snapshot directory. Use TRAJECTORY_ONLY=1 to evaluate only tracked turns without the judge. The following sections describe normal evaluation.
 
 ## Run the client directly
 
@@ -53,7 +57,7 @@ An ERROR counts once even if the same call was repeated. A successful retry imme
 
 ## Reproducibility and recovery
 
-The model request uses temperature zero, a 16,384-token context, a five-minute timeout and a JSON schema for both labels and reasons. The two LLM evaluators share one promise per span ID per batch. A prompt count of 16,000 or more also yields insufficient evidence. Invalid judge data or an HTTP failure can leave an incomplete experiment. Only a complete set of three results per row advances the local checkpoint. An unscored result with a valid label counts as complete.
+The model request uses temperature zero, a 16,384-token context, a five-minute timeout and a JSON schema for both labels and reasons. The two LLM evaluators share one promise per span ID per batch. A prompt count of 16,000 or more also yields insufficient evidence. Invalid judge data or an HTTP failure can leave an incomplete experiment. Only a complete set of results per row advances the local checkpoint. Normal batches use three checks, tracked batches eight, and trajectory-only batches five. An unscored result with a valid label counts as complete.
 
 The checkpoint hashes endpoint, project, trace ID, span ID, model name, rules and rubric. Rules changes and model changes can select prior turns again. Changes to stored tool evidence, cohort or tool scoring code alone do not invalidate an entry. Back up processed.txt before deliberate rescoring. After a crash check Phoenix for already written experiments before restarting. Never combine unrelated repositories with one repository-specific rules file. Restrict by SESSION_ID or use separate projects.
 
