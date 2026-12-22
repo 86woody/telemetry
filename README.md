@@ -2,6 +2,30 @@
 
 Capture GitHub Copilot CLI traces in Phoenix, expose metrics to Prometheus, and evaluate recorded turns. This repo targets macOS and Zsh with Phoenix 23.1.0, @arizeai/phoenix-client 7.18.2 and Collector Contrib 0.140.0.
 
+## Documentation
+
+| Goal | Guide |
+|---|---|
+| Configure shell variables, authentication, Git tags and Phoenix endpoints | [Configuration reference](docs/configuration.md) |
+| Understand traces, skill events, metrics and dataset fields | [Data flow](docs/data-flow.md) |
+| Score recorded turns and interpret results | [Evaluation guide](evals/README.md) |
+| Verify a deployment, resolve errors or roll back | [Operations](docs/operations.md) |
+| Find a source file, run checks or add an evaluator | [Development](docs/development.md) |
+| Plan a controlled comparison of skills | [Skill evaluation roadmap](docs/skills.md) |
+
+## Get the code
+
+The default branch is `master`. On a new Mac, use one of the following commands in an empty destination. A Git bundle includes the commit history. After cloning a bundle, point origin at the GitHub repository.
+
+```zsh
+mkdir -p ~/Workspace/harness-tools
+cd ~/Workspace/harness-tools
+git clone ~/Downloads/telemetry.bundle telemetry
+git -C telemetry remote set-url origin https://github.com/86woody/telemetry.git
+```
+
+Once the remote contains the code, you can instead run `git clone --branch master https://github.com/86woody/telemetry.git ~/Workspace/harness-tools/telemetry`.
+
 ## First run
 
 Install GitHub Copilot CLI, Docker Desktop, Node.js 22 or 24 LTS with npm, and mkcert. Start Docker Desktop. Use an existing Phoenix server. Install Ollama for LLM scoring only.
